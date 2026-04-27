@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CampusMood — Feedback Heatmap System</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800;900&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#060810;--s1:#0b0f1a;--s2:#111827;--s3:#1a2235;
+  --blue:#4f8ef7;--blue2:#3b82f6;--cyan:#22d3ee;
+  --green:#10b981;--yellow:#fbbf24;--red:#f87171;--purple:#a78bfa;--orange:#fb923c;
+  --text:#f0f4ff;--muted:#566275;--border:#1a2235;
+  --F:'Syne',sans-serif;--B:'Manrope',sans-serif;--r:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:var(--B);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%,rgba(79,142,247,.07) 0%,transparent 60%),
+    radial-gradient(ellipse 60% 50% at 80% 80%,rgba(16,185,129,.05) 0%,transparent 60%),
+    linear-gradient(var(--border) 1px,transparent 1px) 0 0/50px 50px,
+    linear-gradient(90deg,var(--border) 1px,transparent 1px) 0 0/50px 50px;
+  opacity:.6;
+}
+
+/* ── NAV ── */
+nav{position:sticky;top:0;z-index:300;display:flex;align-items:center;justify-content:space-between;
+  padding:0 32px;height:64px;background:rgba(6,8,16,.88);border-bottom:1px solid var(--border);
+  backdrop-filter:blur(24px);}
+.logo{font-family:var(--F);font-weight:900;font-size:19px;letter-spacing:-.5px;
+  background:linear-gradient(135deg,var(--blue),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  display:flex;align-items:center;gap:8px;}
+.logo-mark{width:32px;height:32px;background:linear-gradient(135deg,var(--blue),var(--cyan));
+  border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;-webkit-text-fill-color:initial;}
+.tabs{display:flex;gap:2px;background:var(--s2);padding:4px;border-radius:12px;border:1px solid var(--border);}
+.tab{padding:7px 16px;border:none;background:transparent;color:var(--muted);font-family:var(--B);
+  font-size:13px;font-weight:600;cursor:pointer;border-radius:9px;transition:all .2s;white-space:nowrap;}
+.tab:hover{color:var(--text);}
+.tab.on{background:var(--blue2);color:#fff;box-shadow:0 4px 16px rgba(59,130,246,.3);}
+.live{display:flex;align-items:center;gap:6px;padding:6px 14px;
+  background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25);
+  border-radius:20px;font-size:12px;font-weight:700;color:var(--green);}
+.ldot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.8)}}
+
+/* ── PAGES ── */
+.page{display:none;position:relative;z-index:1;padding:40px 32px;max-width:1280px;margin:0 auto;animation:fadeUp .35s ease;}
+.page.on{display:block;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── SHARED ── */
+.lbl{font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:16px;display:block;}
+.card{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);}
+.p24{padding:24px;} .p32{padding:32px;}
+.btn{padding:12px 26px;border:none;border-radius:11px;font-family:var(--B);font-size:14px;font-weight:700;cursor:pointer;transition:all .22s;}
+.btn-pri{background:linear-gradient(135deg,var(--blue),var(--cyan));color:#fff;box-shadow:0 4px 20px rgba(79,142,247,.3);}
+.btn-pri:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(79,142,247,.45);}
+.btn-out{background:transparent;color:var(--text);border:1px solid var(--border);}
+.btn-out:hover{border-color:var(--blue);color:var(--blue);}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;}
+.cg{background:rgba(16,185,129,.12);color:var(--green);border:1px solid rgba(16,185,129,.2);}
+.cb{background:rgba(79,142,247,.12);color:var(--blue);border:1px solid rgba(79,142,247,.2);}
+.cy{background:rgba(251,191,36,.12);color:var(--yellow);border:1px solid rgba(251,191,36,.2);}
+.cr{background:rgba(248,113,113,.12);color:var(--red);border:1px solid rgba(248,113,113,.2);}
+.cp{background:rgba(167,139,250,.12);color:var(--purple);border:1px solid rgba(167,139,250,.2);}
+.cx{background:rgba(86,98,117,.12);color:var(--muted);border:1px solid var(--border);}
+input,textarea,select{background:var(--s3);border:1px solid var(--border);color:var(--text);font-family:var(--B);border-radius:10px;outline:none;transition:border .2s;}
+input:focus,textarea:focus,select:focus{border-color:var(--blue);}
+
+/* ═══ HOME ═══ */
+.hero{text-align:center;padding:72px 20px 56px;background:radial-gradient(ellipse 70% 60% at 50% 30%,rgba(79,142,247,.1),transparent);border-radius:24px;margin-bottom:40px;}
+.hero-tag{display:inline-flex;align-items:center;gap:6px;padding:6px 16px;background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.25);border-radius:20px;font-size:12px;font-weight:700;color:var(--blue);margin-bottom:24px;}
+.hero h1{font-family:var(--F);font-size:clamp(40px,7vw,80px);font-weight:900;line-height:1.02;letter-spacing:-3px;margin-bottom:20px;}
+.hero h1 .g{background:linear-gradient(135deg,var(--blue),var(--cyan),var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.hero p{font-size:17px;color:var(--muted);max-width:520px;margin:0 auto 36px;line-height:1.7;}
+.hero-btns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;}
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-bottom:48px;}
+.kpi-card{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);padding:26px;position:relative;overflow:hidden;transition:transform .2s;}
+.kpi-card:hover{transform:translateY(-2px);}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.kb::before{background:linear-gradient(90deg,var(--blue),var(--cyan));}
+.kg::before{background:var(--green);}
+.kp::before{background:var(--purple);}
+.kr::before{background:var(--red);}
+.kpi-val{font-family:var(--F);font-size:42px;font-weight:900;line-height:1;margin-bottom:6px;}
+.kpi-lbl{font-size:12px;color:var(--muted);font-weight:600;}
+.zones-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;}
+.zone-card{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);padding:22px;cursor:pointer;transition:all .25s;overflow:hidden;}
+.zone-card:hover{transform:translateY(-4px);box-shadow:0 20px 60px rgba(0,0,0,.5);}
+.zone-top-bar{height:3px;border-radius:2px;margin-bottom:18px;}
+.zone-icon{font-size:32px;margin-bottom:10px;display:block;}
+.zone-nm{font-family:var(--F);font-size:16px;font-weight:800;margin-bottom:4px;}
+.zone-ct{font-size:12px;color:var(--muted);margin-bottom:14px;}
+.zone-progress{height:5px;background:var(--border);border-radius:3px;overflow:hidden;margin-bottom:12px;}
+.zone-prog-fill{height:100%;border-radius:3px;transition:width .6s cubic-bezier(.34,1.56,.64,1);}
+.zone-footer{display:flex;align-items:center;justify-content:space-between;}
+
+/* ═══ SUBMIT ═══ */
+.submit-wrap{max-width:520px;margin:0 auto;}
+.submit-card{background:var(--s2);border:1px solid var(--border);border-radius:20px;padding:40px;position:relative;overflow:hidden;}
+.submit-card::before{content:'';position:absolute;top:-60px;right:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(79,142,247,.15),transparent);pointer-events:none;}
+.s-header{text-align:center;margin-bottom:32px;}
+.s-header h2{font-family:var(--F);font-size:26px;font-weight:900;margin-bottom:6px;}
+.s-header p{color:var(--muted);font-size:14px;}
+.zone-sel-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:28px;}
+.z-opt{padding:12px 6px;background:var(--s3);border:2px solid transparent;border-radius:11px;cursor:pointer;text-align:center;transition:all .2s;font-size:11px;font-weight:700;color:var(--muted);}
+.z-opt:hover{color:var(--text);border-color:var(--border);}
+.z-opt.on{border-color:var(--blue2);background:rgba(59,130,246,.1);color:var(--blue);}
+.z-opt .zi{font-size:22px;display:block;margin-bottom:5px;}
+.z-today{font-size:9px;color:var(--muted);margin-top:3px;}
+.mood-grid{display:flex;justify-content:center;gap:12px;margin-bottom:32px;flex-wrap:wrap;}
+.m-btn{width:86px;height:86px;background:var(--s3);border:2px solid var(--border);border-radius:18px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;transition:all .22s;}
+.m-btn:hover{transform:scale(1.06);border-color:var(--muted);}
+.m-btn.on{transform:scale(1.12);}
+.m-btn.on.mh{border-color:var(--green);background:rgba(16,185,129,.12);box-shadow:0 0 20px rgba(16,185,129,.2);}
+.m-btn.on.mg{border-color:var(--cyan);background:rgba(34,211,238,.1);}
+.m-btn.on.mn{border-color:var(--blue);background:rgba(79,142,247,.12);}
+.m-btn.on.ms{border-color:var(--yellow);background:rgba(251,191,36,.1);}
+.m-btn.on.mst{border-color:var(--red);background:rgba(248,113,113,.1);}
+.m-emoji{font-size:34px;line-height:1;}
+.m-lbl{font-size:10px;font-weight:700;color:var(--muted);}
+.field-wrap{margin-bottom:20px;}
+.field-lbl{font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:8px;letter-spacing:.5px;}
+textarea.fb-area{width:100%;padding:14px 16px;font-size:14px;resize:none;line-height:1.6;}
+.anon-note{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:14px;justify-content:center;}
+.zone-today-info{display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;background:var(--s3);border-radius:10px;font-size:12px;color:var(--muted);margin-bottom:20px;border:1px solid var(--border);}
+
+/* QR Modal */
+.qr-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:500;align-items:center;justify-content:center;}
+.qr-overlay.on{display:flex;}
+.qr-modal{background:var(--s2);border:1px solid var(--border);border-radius:20px;padding:36px;text-align:center;max-width:340px;width:90%;}
+.qr-modal h3{font-family:var(--F);font-size:20px;font-weight:800;margin-bottom:8px;}
+.qr-modal p{color:var(--muted);font-size:13px;margin-bottom:20px;}
+.qr-img{width:200px;height:200px;margin:0 auto 20px;border-radius:12px;overflow:hidden;}
+.qr-img img{width:100%;height:100%;}
+.qr-close{background:var(--s3);border:1px solid var(--border);color:var(--text);padding:10px 24px;border-radius:10px;cursor:pointer;font-family:var(--B);font-weight:600;font-size:13px;}
+
+/* Success */
+.success-wrap{text-align:center;padding:56px 24px;display:none;}
+.s-check{width:80px;height:80px;background:rgba(16,185,129,.15);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:40px;margin:0 auto 24px;animation:pop .5s cubic-bezier(.34,1.56,.64,1);border:2px solid rgba(16,185,129,.3);}
+@keyframes pop{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+.s-title{font-family:var(--F);font-size:28px;font-weight:900;margin-bottom:8px;}
+.s-sub{color:var(--muted);font-size:14px;line-height:1.6;margin-bottom:28px;}
+
+/* ═══ HEATMAP ═══ */
+.hmap-layout{display:grid;grid-template-columns:1fr 320px;gap:20px;}
+.map-card{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;}
+.map-topbar{display:flex;justify-content:space-between;align-items:center;padding:20px 26px;border-bottom:1px solid var(--border);}
+.map-title{font-family:var(--F);font-size:17px;font-weight:800;}
+#campus-svg{width:100%;display:block;}
+.side-col{display:flex;flex-direction:column;gap:16px;}
+.s-card{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);padding:22px;}
+.s-card-title{font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:16px;}
+.zone-stat{display:flex;align-items:center;margin-bottom:12px;gap:10px;}
+.zs-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.zs-info{flex:0 0 90px;}
+.zs-name{font-size:12px;font-weight:700;}
+.zs-n{font-size:10px;color:var(--muted);}
+.zs-track{flex:1;height:5px;background:var(--border);border-radius:3px;overflow:hidden;}
+.zs-fill{height:100%;border-radius:3px;}
+.zs-pct{font-size:11px;font-weight:800;flex:0 0 36px;text-align:right;}
+.leg-item{display:flex;align-items:center;gap:10px;font-size:13px;margin-bottom:8px;}
+.leg-sq{width:12px;height:12px;border-radius:3px;flex-shrink:0;}
+.sum-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;}
+.sum-row:last-child{border:none;}
+
+/* ═══ ADMIN ═══ */
+.admin-toprow{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:28px;flex-wrap:wrap;gap:16px;}
+.admin-h1{font-family:var(--F);font-size:36px;font-weight:900;letter-spacing:-1px;}
+.admin-sub{font-size:14px;color:var(--muted);margin-top:4px;}
+.admin-acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+.sm-btn{padding:9px 18px;border:none;border-radius:9px;font-family:var(--B);font-size:12px;font-weight:700;cursor:pointer;transition:all .2s;}
+.sm-g{background:rgba(16,185,129,.12);color:var(--green);border:1px solid rgba(16,185,129,.2);}
+.sm-g:hover{background:rgba(16,185,129,.22);}
+.sm-r{background:rgba(248,113,113,.12);color:var(--red);border:1px solid rgba(248,113,113,.2);}
+.sm-r:hover{background:rgba(248,113,113,.22);}
+.sm-b{background:rgba(79,142,247,.12);color:var(--blue);border:1px solid rgba(79,142,247,.2);}
+.sm-b:hover{background:rgba(79,142,247,.22);}
+.alert-box{display:flex;align-items:center;gap:14px;padding:16px 22px;background:rgba(248,113,113,.06);border:1px solid rgba(248,113,113,.2);border-radius:12px;margin-bottom:12px;font-size:13px;}
+.ok-box{display:flex;align-items:center;gap:14px;padding:16px 22px;background:rgba(16,185,129,.06);border:1px solid rgba(16,185,129,.2);border-radius:12px;margin-bottom:22px;font-size:13px;color:var(--green);}
+.admin-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:22px;}
+.ak{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);padding:22px;}
+.ak-l{font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.ak-v{font-family:var(--F);font-size:36px;font-weight:900;}
+.ak-s{font-size:11px;color:var(--muted);margin-top:4px;}
+
+/* Chart */
+.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:22px;}
+.chart-card{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);padding:22px;}
+.chart-title{font-family:var(--F);font-size:15px;font-weight:800;margin-bottom:18px;}
+canvas{max-height:200px;}
+
+/* Table */
+.tbl-wrap{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;}
+.tbl-top{display:flex;justify-content:space-between;align-items:center;padding:18px 24px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:10px;}
+.tbl-title{font-family:var(--F);font-size:16px;font-weight:800;}
+.tbl-filters{display:flex;gap:8px;flex-wrap:wrap;}
+select.flt{padding:8px 14px;font-size:12px;font-weight:600;}
+table{width:100%;border-collapse:collapse;}
+th{padding:12px 20px;text-align:left;font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);}
+td{padding:14px 20px;font-size:13px;border-bottom:1px solid var(--border);}
+tbody tr:last-child td{border:none;}
+tbody tr{transition:background .15s;}
+tbody tr:hover td{background:var(--s3);}
+.empty{text-align:center;padding:52px;color:var(--muted);}
+.empty-ico{font-size:44px;margin-bottom:12px;}
+
+/* Mood bar in table */
+.mood-bar-mini{display:flex;height:6px;border-radius:3px;overflow:hidden;width:120px;}
+
+@media(max-width:900px){.hmap-layout{grid-template-columns:1fr;}.chart-row{grid-template-columns:1fr;}}
+@media(max-width:600px){.page{padding:24px 16px;}nav{padding:0 16px;}.tab{padding:6px 10px;font-size:11px;}.hero h1{font-size:36px;}.m-btn{width:70px;height:70px;}}
+</style>
+</head>
+<body>
+
+<!-- QR MODAL -->
+<div class="qr-overlay" id="qr-overlay" onclick="closeQR()">
+  <div class="qr-modal" onclick="event.stopPropagation()">
+    <h3 id="qr-zone-name">Library</h3>
+    <p>Show this QR code at the zone entrance</p>
+    <div class="qr-img"><img id="qr-img-el" src="" alt="QR Code"/></div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:16px">Students scan this to submit mood</p>
+    <button class="qr-close" onclick="closeQR()">✕ Close</button>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="logo"><div class="logo-mark">◈</div>CampusMood</div>
+  <div class="tabs">
+    <button class="tab on" onclick="go('home',this)">🏠 <span>Home</span></button>
+    <button class="tab" onclick="go('submit',this)">😊 <span>Submit</span></button>
+    <button class="tab" onclick="go('heatmap',this)">🗺️ <span>Heatmap</span></button>
+    <button class="tab" onclick="go('admin',this)">⚙️ <span>Admin</span></button>
+    <button class="tab" onclick="go('qrcodes',this)">📱 <span>QR Codes</span></button>
+  </div>
+  <div class="live"><div class="ldot"></div><span>Live</span></div>
+  <div id="sync-status" style="display:none;align-items:center;gap:6px;padding:5px 12px;background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.25);border-radius:20px;font-size:11px;font-weight:700;color:var(--blue);">⟳ Syncing...</div>
+</nav>
+
+<!-- ═══ HOME ═══ -->
+<div id="home" class="page on">
+  <div class="hero">
+    <div class="hero-tag">🎓 Design Thinking Project — Campus Innovation</div>
+    <h1>Know Your Campus<br/><span class="g">Mood in Real Time</span></h1>
+    <p>Scan a QR code at any campus zone. Share how you feel in 10 seconds. Help management make data-driven decisions.</p>
+    <div class="hero-btns">
+      <button class="btn btn-pri" onclick="go('submit',document.querySelectorAll('.tab')[1])">📱 Submit My Mood</button>
+      <button class="btn btn-out" onclick="go('heatmap',document.querySelectorAll('.tab')[2])">🗺️ View Heatmap</button>
+    </div>
+  </div>
+  <span class="lbl">Today's Overview</span>
+  <div class="kpi-row" id="home-kpis"></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+    <span class="lbl" style="margin:0">📍 Campus Zones</span>
+    <span style="font-size:12px;color:var(--muted)">Click QR icon to get zone QR code</span>
+  </div>
+  <div class="zones-grid" id="zones-home"></div>
+</div>
+
+<!-- ═══ SUBMIT ═══ -->
+<div id="submit" class="page">
+  <div class="submit-wrap">
+    <div class="submit-card" id="submit-form">
+      <div class="s-header">
+        <h2>How are you feeling? 💬</h2>
+        <p>Anonymous · Takes 10 seconds · Helps improve campus</p>
+      </div>
+      <div class="field-wrap">
+        <span class="field-lbl">📍 SELECT YOUR ZONE</span>
+        <div class="zone-sel-grid" id="zone-sel"></div>
+      </div>
+      <div class="zone-today-info" id="zone-today-info">
+        📊 Loading zone data...
+      </div>
+      <div class="field-wrap">
+        <span class="field-lbl">😊 SELECT YOUR MOOD</span>
+        <div class="mood-grid">
+          <button class="m-btn mh" onclick="pickMood(this,'happy')"><span class="m-emoji">😊</span><span class="m-lbl">Happy</span></button>
+          <button class="m-btn mg" onclick="pickMood(this,'good')"><span class="m-emoji">🙂</span><span class="m-lbl">Good</span></button>
+          <button class="m-btn mn" onclick="pickMood(this,'neutral')"><span class="m-emoji">😐</span><span class="m-lbl">Neutral</span></button>
+          <button class="m-btn ms" onclick="pickMood(this,'sad')"><span class="m-emoji">😟</span><span class="m-lbl">Sad</span></button>
+          <button class="m-btn mst" onclick="pickMood(this,'stressed')"><span class="m-emoji">😠</span><span class="m-lbl">Stressed</span></button>
+        </div>
+      </div>
+      <div class="field-wrap">
+        <span class="field-lbl">💬 FEEDBACK (OPTIONAL)</span>
+        <textarea class="fb-area" id="fb-txt" rows="3" placeholder="e.g. WiFi is very slow today, AC not working..."></textarea>
+      </div>
+      <button class="btn btn-pri" style="width:100%;font-size:15px;padding:14px;" onclick="doSubmit()">Submit Feedback →</button>
+      <div class="anon-note">🔒 100% Anonymous — No login required</div>
+    </div>
+    <div class="success-wrap" id="success-wrap">
+      <div class="s-check">🎉</div>
+      <div class="s-title">Submitted!</div>
+      <div class="s-sub" id="success-sub">Your feedback has been recorded.<br/>Together we make our campus better! 🙌</div>
+      <button class="btn btn-pri" onclick="resetForm()">Submit Another →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ HEATMAP ═══ -->
+<div id="heatmap" class="page">
+  <div class="hmap-layout">
+    <div>
+      <div class="map-card">
+        <div class="map-topbar">
+          <div class="map-title">🗺️ Campus Mood Heatmap</div>
+          <div class="live"><div class="ldot"></div>Real-time</div>
+        </div>
+        <svg id="campus-svg" viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg">
+          <rect width="640" height="360" fill="#0b0f1a"/>
+          <rect x="0" y="164" width="640" height="32" fill="#111827"/>
+          <line x1="0" y1="180" x2="640" y2="180" stroke="#1a2235" stroke-width="1" stroke-dasharray="10,8"/>
+          <rect x="296" y="0" width="32" height="360" fill="#111827"/>
+          <line x1="312" y1="0" x2="312" y2="360" stroke="#1a2235" stroke-width="1" stroke-dasharray="10,8"/>
+          <text x="318" y="177" fill="#1e293b" font-size="8" font-family="Manrope" font-weight="700">CAMPUS ROAD</text>
+          <!-- LIBRARY -->
+          <rect x="14" y="14" width="264" height="132" rx="12" fill="rgba(79,142,247,.1)" stroke="#4f8ef7" stroke-width="1.5"/>
+          <text x="146" y="58" text-anchor="middle" fill="#93c5fd" font-size="14" font-family="Syne" font-weight="800">📚 Library</text>
+          <text id="sv-library-mood" x="146" y="80" text-anchor="middle" fill="#60a5fa" font-size="12" font-family="Manrope">No data yet</text>
+          <text id="sv-library-count" x="146" y="100" text-anchor="middle" fill="#4f8ef7" font-size="10" font-family="Manrope">0 responses</text>
+          <rect id="sv-library-bar" x="46" y="112" width="0" height="6" rx="3" fill="#4f8ef7"/>
+          <rect x="46" y="112" width="200" height="6" rx="3" fill="#1a2235"/>
+          <!-- CANTEEN -->
+          <rect x="346" y="14" width="264" height="132" rx="12" fill="rgba(16,185,129,.1)" stroke="#10b981" stroke-width="1.5"/>
+          <text x="478" y="58" text-anchor="middle" fill="#6ee7b7" font-size="14" font-family="Syne" font-weight="800">🍽️ Canteen</text>
+          <text id="sv-canteen-mood" x="478" y="80" text-anchor="middle" fill="#34d399" font-size="12" font-family="Manrope">No data yet</text>
+          <text id="sv-canteen-count" x="478" y="100" text-anchor="middle" fill="#10b981" font-size="10" font-family="Manrope">0 responses</text>
+          <rect id="sv-canteen-bar" x="378" y="112" width="0" height="6" rx="3" fill="#10b981"/>
+          <rect x="378" y="112" width="200" height="6" rx="3" fill="#1a2235"/>
+          <!-- LAB -->
+          <rect x="14" y="214" width="264" height="132" rx="12" fill="rgba(248,113,113,.1)" stroke="#f87171" stroke-width="1.5"/>
+          <text x="146" y="258" text-anchor="middle" fill="#fca5a5" font-size="13" font-family="Syne" font-weight="800">💻 Computer Lab</text>
+          <text id="sv-lab-mood" x="146" y="280" text-anchor="middle" fill="#f87171" font-size="12" font-family="Manrope">No data yet</text>
+          <text id="sv-lab-count" x="146" y="300" text-anchor="middle" fill="#ef4444" font-size="10" font-family="Manrope">0 responses</text>
+          <rect id="sv-lab-bar" x="46" y="310" width="0" height="6" rx="3" fill="#f87171"/>
+          <rect x="46" y="310" width="200" height="6" rx="3" fill="#1a2235"/>
+          <!-- CLASSROOM -->
+          <rect x="346" y="214" width="170" height="132" rx="12" fill="rgba(251,191,36,.1)" stroke="#fbbf24" stroke-width="1.5"/>
+          <text x="431" y="258" text-anchor="middle" fill="#fcd34d" font-size="13" font-family="Syne" font-weight="800">🏫 Classes</text>
+          <text id="sv-classroom-mood" x="431" y="280" text-anchor="middle" fill="#fbbf24" font-size="12" font-family="Manrope">No data yet</text>
+          <text id="sv-classroom-count" x="431" y="300" text-anchor="middle" fill="#f59e0b" font-size="10" font-family="Manrope">0 responses</text>
+          <rect id="sv-classroom-bar" x="358" y="310" width="0" height="6" rx="3" fill="#fbbf24"/>
+          <rect x="358" y="310" width="144" height="6" rx="3" fill="#1a2235"/>
+          <!-- HOSTEL -->
+          <rect x="536" y="214" width="90" height="132" rx="12" fill="rgba(167,139,250,.1)" stroke="#a78bfa" stroke-width="1.5"/>
+          <text x="581" y="255" text-anchor="middle" fill="#c4b5fd" font-size="12" font-family="Syne" font-weight="800">🏠</text>
+          <text x="581" y="272" text-anchor="middle" fill="#c4b5fd" font-size="10" font-family="Syne" font-weight="800">Hostel</text>
+          <text id="sv-hostel-mood" x="581" y="290" text-anchor="middle" fill="#a78bfa" font-size="9" font-family="Manrope">—</text>
+          <text id="sv-hostel-count" x="581" y="307" text-anchor="middle" fill="#8b5cf6" font-size="9" font-family="Manrope">0</text>
+          <!-- ADMIN -->
+          <rect x="536" y="14" width="90" height="132" rx="12" fill="rgba(86,98,117,.1)" stroke="#566275" stroke-width="1.5"/>
+          <text x="581" y="55" text-anchor="middle" fill="#cbd5e1" font-size="12" font-family="Syne" font-weight="800">🏢</text>
+          <text x="581" y="72" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="Syne" font-weight="800">Admin</text>
+          <text id="sv-admin-mood" x="581" y="90" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="Manrope">—</text>
+          <text id="sv-admin-count" x="581" y="107" text-anchor="middle" fill="#566275" font-size="9" font-family="Manrope">0</text>
+        </svg>
+      </div>
+    </div>
+    <div class="side-col">
+      <div class="s-card">
+        <div class="s-card-title">Zone Happiness %</div>
+        <div id="zone-bars"></div>
+      </div>
+      <div class="s-card">
+        <div class="s-card-title">Mood Legend</div>
+        <div class="leg-item"><div class="leg-sq" style="background:var(--green)"></div>😊 Happy / Good</div>
+        <div class="leg-item"><div class="leg-sq" style="background:var(--blue)"></div>😐 Neutral</div>
+        <div class="leg-item"><div class="leg-sq" style="background:var(--yellow)"></div>😟 Sad</div>
+        <div class="leg-item"><div class="leg-sq" style="background:var(--red)"></div>😠 Stressed</div>
+      </div>
+      <div class="s-card">
+        <div class="s-card-title">Today's Summary</div>
+        <div id="hmap-sum"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ADMIN ═══ -->
+<div id="admin" class="page">
+  <div class="admin-toprow">
+    <div>
+      <div class="admin-h1">⚙️ Admin Panel</div>
+      <div class="admin-sub">Real-time campus mood monitoring dashboard</div>
+    </div>
+    <div class="admin-acts">
+      <button class="sm-btn sm-g" onclick="exportCSV()">📥 Export CSV</button>
+      <button class="sm-btn sm-b" onclick="addSampleData()">🧪 Add Sample Data</button>
+      <button class="sm-btn sm-r" onclick="clearAll()">🗑️ Clear Data</button>
+    </div>
+  </div>
+  <div id="alert-zone"></div>
+  <div class="admin-kpis" id="admin-kpis"></div>
+  <div class="chart-row">
+    <div class="chart-card">
+      <div class="chart-title">📊 Mood Distribution</div>
+      <canvas id="mood-pie"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">📈 Zone Happiness Comparison</div>
+      <canvas id="zone-bar-chart"></canvas>
+    </div>
+  </div>
+  <div class="tbl-wrap">
+    <div class="tbl-top">
+      <div class="tbl-title">📋 All Submissions</div>
+      <div class="tbl-filters">
+        <select class="flt" id="zone-flt" onchange="renderTable()">
+          <option value="all">All Zones</option>
+          <option value="library">Library</option>
+          <option value="canteen">Canteen</option>
+          <option value="lab">Computer Lab</option>
+          <option value="classroom">Classroom</option>
+          <option value="hostel">Hostel</option>
+          <option value="admin">Admin Block</option>
+        </select>
+        <select class="flt" id="mood-flt" onchange="renderTable()">
+          <option value="all">All Moods</option>
+          <option value="happy">😊 Happy</option>
+          <option value="good">🙂 Good</option>
+          <option value="neutral">😐 Neutral</option>
+          <option value="sad">😟 Sad</option>
+          <option value="stressed">😠 Stressed</option>
+        </select>
+        <select class="flt" id="date-flt" onchange="renderTable()">
+          <option value="all">All Time</option>
+          <option value="today">Today</option>
+          <option value="week">This Week</option>
+        </select>
+      </div>
+    </div>
+    <div id="tbl-body"></div>
+  </div>
+</div>
+
+<!-- ═══ QR CODES ═══ -->
+<div id="qrcodes" class="page">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:16px;">
+    <div>
+      <div style="font-family:var(--F);font-size:32px;font-weight:900;letter-spacing:-1px;">📱 Zone QR Codes</div>
+      <div style="font-size:14px;color:var(--muted);margin-top:4px;">Print → Cut → Place at each campus zone!</div>
+    </div>
+    <button class="btn btn-pri" onclick="window.print()">🖨️ Print All QR Codes</button>
+  </div>
+  <div id="qr-all-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px;"></div>
+</div>
+
+<style>
+/* QR CODES PAGE */
+.qr-full-card{
+  background:var(--s2);border:1px solid var(--border);border-radius:18px;
+  padding:28px;text-align:center;position:relative;overflow:hidden;
+}
+.qr-full-card::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;}
+.qf-blue::before{background:linear-gradient(90deg,#3b82f6,#06b6d4);}
+.qf-green::before{background:linear-gradient(90deg,#10b981,#34d399);}
+.qf-red::before{background:linear-gradient(90deg,#ef4444,#f97316);}
+.qf-yellow::before{background:linear-gradient(90deg,#f59e0b,#fbbf24);}
+.qf-purple::before{background:linear-gradient(90deg,#8b5cf6,#a78bfa);}
+.qf-gray::before{background:linear-gradient(90deg,#64748b,#94a3b8);}
+
+.qf-img{width:180px;height:180px;margin:16px auto;border-radius:12px;overflow:hidden;border:2px solid var(--border);background:#fff;}
+.qf-img img{width:100%;height:100%;}
+.qf-steps{background:var(--s3);border-radius:10px;padding:12px 14px;text-align:left;margin-top:14px;}
+.qf-step{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-bottom:5px;font-weight:600;}
+.qf-step:last-child{margin:0;}
+.qf-num{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff;flex-shrink:0;}
+.qf-url{margin-top:12px;font-size:10px;color:var(--muted);background:var(--s3);padding:6px 10px;border-radius:6px;font-family:monospace;word-break:break-all;}
+
+@media print{
+  nav,.live,#qrcodes .btn,#qrcodes > div:first-child > div:last-child{display:none!important;}
+  #home,#submit,#heatmap,#admin{display:none!important;}
+  #qrcodes{display:block!important;padding:12px;}
+  #qr-all-grid{grid-template-columns:repeat(3,1fr);gap:14px;}
+  .qr-full-card{box-shadow:none;border:1px solid #e2e8f0;page-break-inside:avoid;background:#fff;color:#1e293b;}
+  .qf-steps{background:#f8fafc;}
+  .qf-step{color:#475569;}
+  .qf-url{background:#f1f5f9;color:#64748b;}
+}
+</style>
+<script>
+/* ─── CONFIG ─── */
+const ZONES=[
+  {id:'library',   name:'Library',      icon:'📚', col:'#4f8ef7', svgBarW:200, svgBarX:46},
+  {id:'canteen',   name:'Canteen',      icon:'🍽️', col:'#10b981', svgBarW:200, svgBarX:378},
+  {id:'lab',       name:'Computer Lab', icon:'💻', col:'#f87171', svgBarW:200, svgBarX:46},
+  {id:'classroom', name:'Classroom',    icon:'🏫', col:'#fbbf24', svgBarW:144, svgBarX:358},
+  {id:'hostel',    name:'Hostel',       icon:'🏠', col:'#a78bfa', svgBarW:0,   svgBarX:0},
+  {id:'admin',     name:'Admin Block',  icon:'🏢', col:'#566275', svgBarW:0,   svgBarX:0},
+];
+const MOODS={
+  happy:   {e:'😊',l:'Happy',   c:'#10b981',s:5},
+  good:    {e:'🙂',l:'Good',    c:'#22d3ee',s:4},
+  neutral: {e:'😐',l:'Neutral', c:'#4f8ef7',s:3},
+  sad:     {e:'😟',l:'Sad',     c:'#fbbf24',s:2},
+  stressed:{e:'😠',l:'Stressed',c:'#f87171',s:1},
+};
+const CHIP={happy:'cg',good:'cb',neutral:'cb',sad:'cy',stressed:'cr'};
+
+let selZone='library', selMood=null;
+let pieChart=null, barChart=null;
+
+/* ═══════════════════════════════════════════
+   CLOUD DATABASE — JSONBin.io (free)
+   All phones + desktop share the SAME data!
+
+   SETUP (2 minutes):
+   1. Go to https://jsonbin.io → Sign up free
+   2. Click "New Bin" → type [] → Create Bin
+   3. Copy the BIN ID from the URL bar
+   4. Go to API Keys tab → copy your Master Key
+   5. Paste both below, re-upload to GitHub
+═══════════════════════════════════════════ */
+const BIN_ID  = '69d67862856a6821891054fa';
+const API_KEY = '$2a$10$4JHTM1Z9oNBIV.Ij7L0UF.qe1wcnfnHIBL2JqIjM.o/Mo88uKISMi';
+
+let _cache = null;
+let _fetchPromise = null;
+let _lastFetch = 0;
+const FETCH_TTL = 20000;
+
+async function getData(force=false){
+  if(!BIN_ID||!API_KEY){
+    try{const d=JSON.parse(localStorage.getItem('cm2')||'[]');_cache=d;return d;}catch{_cache=[];return[];}
+  }
+  if(!force && _cache!==null && (Date.now()-_lastFetch)<FETCH_TTL) return _cache;
+  if(_fetchPromise) return _fetchPromise;
+  _fetchPromise=(async()=>{
+    try{
+      const r=await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`,{headers:{'X-Master-Key':API_KEY}});
+      const j=await r.json();
+      _cache=Array.isArray(j.record)?j.record:[];
+      _lastFetch=Date.now();
+    }catch(e){_cache=_cache||[];}
+    finally{_fetchPromise=null;}
+    return _cache;
+  })();
+  return _fetchPromise;
+}
+
+async function saveData(arr){
+  _cache=arr;
+  _lastFetch=Date.now(); // mark cache as fresh after a save
+  if(!BIN_ID||!API_KEY){
+    localStorage.setItem('cm2',JSON.stringify(arr));return;
+  }
+  await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`,{
+    method:'PUT',
+    headers:{'Content-Type':'application/json','X-Master-Key':API_KEY,'X-Bin-Versioning':'false'},
+    body:JSON.stringify(arr)
+  });
+}
+
+/* ─── HOME ─── */
+function go(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  if(btn)btn.classList.add('on');
+  render(); // uses cache if fresh; fetches only if stale
+}
+
+
+/* ─── ZONE SELECTOR ─── */
+function buildZoneSel(){
+  const data=_cache||[];
+  document.getElementById('zone-sel').innerHTML=ZONES.map(z=>{
+    const n=data.filter(d=>d.zone===z.id).length;
+    return`<div class="z-opt${z.id===selZone?' on':''}" onclick="pickZone('${z.id}',this)">
+      <span class="zi">${z.icon}</span>${z.name}
+      <div class="z-today">${n} today</div>
+    </div>`;
+  }).join('');
+  updateZoneTodayInfo();
+}
+
+function pickZone(id,el){
+  selZone=id;
+  document.querySelectorAll('.z-opt').forEach(e=>e.classList.remove('on'));
+  el.classList.add('on');
+  updateZoneTodayInfo();
+}
+
+function updateZoneTodayInfo(){
+  const data=_cache||[];
+  const s=stats(selZone,data);
+  const z=ZONES.find(z=>z.id===selZone);
+  const m=s.top?MOODS[s.top]:null;
+  document.getElementById('zone-today-info').innerHTML=
+    s.n>0
+      ?`📊 <strong>${s.n}</strong> people submitted from ${z.icon} ${z.name} today &nbsp;·&nbsp; Mostly <strong>${m?m.e+' '+m.l:'—'}</strong>`
+      :`📊 No submissions yet from ${z.icon} ${z.name} — Be the first!`;
+}
+
+function pickMood(btn,id){
+  selMood=id;
+  document.querySelectorAll('.m-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+
+/* ─── SUBMIT ─── */
+async function doSubmit(){
+  if(!selMood){alert('Please select a mood first! 😊');return;}
+  const sbtn=document.querySelector('[onclick="doSubmit()"]');if(sbtn)sbtn.textContent='Submitting...';
+  const d=await getData();
+  const now=new Date();
+  d.push({
+    id:Date.now(),zone:selZone,mood:selMood,
+    fb:document.getElementById('fb-txt').value.trim(),
+    time:now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),
+    date:now.toDateString(),ts:now.getTime()
+  });
+  await saveData(d);
+  const sbtn2=document.querySelector('[onclick="doSubmit()"]');if(sbtn2)sbtn2.textContent='Submit Feedback →';
+  const z=ZONES.find(z=>z.id===selZone);
+  const m=MOODS[selMood];
+  document.getElementById('success-sub').innerHTML=
+    `Your <strong>${m.e} ${m.l}</strong> mood from <strong>${z.icon} ${z.name}</strong> has been recorded.<br/>Together we make campus better! 🙌`;
+  document.getElementById('submit-form').style.display='none';
+  document.getElementById('success-wrap').style.display='block';
+  render();
+}
+
+function resetForm(){
+  selMood=null;
+  document.querySelectorAll('.m-btn').forEach(b=>b.classList.remove('on'));
+  document.getElementById('fb-txt').value='';
+  document.getElementById('submit-form').style.display='block';
+  document.getElementById('success-wrap').style.display='none';
+  buildZoneSel();
+}
+
+/* ─── QR CODE ─── */
+// STEP 1: After hosting online, paste your URL here:
+// e.g. 'https://yourname.github.io/campusmood/CampusMood_Complete.html'
+const HOSTED_URL='';
+
+function getPageURL(){
+  if(HOSTED_URL) return HOSTED_URL;
+  return window.location.href.split('?')[0];
+}
+function isLocalFile(){
+  return window.location.protocol==='file:' && !HOSTED_URL;
+}
+function showQR(zoneId,e){
+  e.stopPropagation();
+  const z=ZONES.find(z=>z.id===zoneId);
+  const url=`${getPageURL()}?zone=${zoneId}`;
+  document.getElementById('qr-zone-name').textContent=`${z.icon} ${z.name}`;
+  document.getElementById('qr-img-el').src=`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}&bgcolor=111827&color=ffffff&margin=10`;
+  document.getElementById('qr-overlay').classList.add('on');
+}
+function closeQR(){document.getElementById('qr-overlay').classList.remove('on');}
+
+/* ─── QR CODES PAGE ─── */
+const QR_COLORS={library:'blue',canteen:'green',lab:'red',classroom:'yellow',hostel:'purple',admin:'gray'};
+const QR_HEX={library:'#3b82f6',canteen:'#10b981',lab:'#ef4444',classroom:'#f59e0b',hostel:'#8b5cf6',admin:'#64748b'};
+function renderQRPage(){
+  const base=getPageURL();
+  const warning=isLocalFile()?`
+    <div style="grid-column:1/-1;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);border-radius:14px;padding:20px 24px;margin-bottom:8px;">
+      <div style="font-size:16px;font-weight:800;color:#fbbf24;margin-bottom:8px;">⚠️ QR codes won't work yet — file is not hosted online</div>
+      <div style="font-size:13px;color:#94a3b8;line-height:1.8;">
+        Phones can't open <code style="background:rgba(255,255,255,.08);padding:2px 6px;border-radius:4px;">file://</code> links. You need to host this file online first.<br/>
+        <strong style="color:#f0f4ff;">Easiest free option — GitHub Pages (5 min):</strong><br/>
+        1. Go to <strong>github.com</strong> → New repository → name it <code style="background:rgba(255,255,255,.08);padding:2px 6px;border-radius:4px;">campusmood</code><br/>
+        2. Upload <strong>CampusMood_Complete.html</strong> → rename it to <strong>index.html</strong><br/>
+        3. Go to Settings → Pages → Source: main branch → Save<br/>
+        4. Your URL will be: <strong style="color:#22d3ee;">https://YOUR-USERNAME.github.io/campusmood/</strong><br/>
+        5. Open this file, find <code style="background:rgba(255,255,255,.08);padding:2px 6px;border-radius:4px;">const HOSTED_URL=''</code> near top of the script, paste your URL there → re-upload
+      </div>
+    </div>`:'';
+  document.getElementById('qr-all-grid').innerHTML=warning+ZONES.map(z=>{
+    const submitURL=`${base}?zone=${z.id}`;
+    const qrURL=`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(submitURL)}&bgcolor=ffffff&color=1e293b&margin=8&format=png`;
+    const hex=QR_HEX[z.id]||'#4f8ef7';
+    return`<div class="qr-full-card qf-${QR_COLORS[z.id]||'blue'}">
+      <span style="font-size:42px;display:block;margin-bottom:10px;">${z.icon}</span>
+      <div style="font-family:var(--F);font-size:20px;font-weight:900;">${z.name}</div>
+      <div style="font-size:11px;color:var(--muted);font-weight:600;margin-bottom:2px;">Campus Mood Check-in Point</div>
+      <div class="qf-img"><img src="${qrURL}" alt="QR for ${z.name}" loading="lazy"/></div>
+      <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:12px;">📱 Scan to Submit Your Mood</div>
+      <div class="qf-steps">
+        <div class="qf-step"><div class="qf-num" style="background:${hex}">1</div>Open your camera app</div>
+        <div class="qf-step"><div class="qf-num" style="background:${hex}">2</div>Scan this QR code</div>
+        <div class="qf-step"><div class="qf-num" style="background:${hex}">3</div>Select mood & submit!</div>
+      </div>
+      <div class="qf-url">Zone: ${z.id.toUpperCase()}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ─── STATS ─── */
+function stats(zid,data){
+  const e=data.filter(d=>d.zone===zid);
+  if(!e.length)return{n:0,top:null,pct:0};
+  const c={};let h=0;
+  e.forEach(d=>{c[d.mood]=(c[d.mood]||0)+1;if(d.mood==='happy'||d.mood==='good')h++;});
+  const top=Object.entries(c).sort((a,b)=>b[1]-a[1])[0][0];
+  return{n:e.length,top,pct:Math.round(h/e.length*100)};
+}
+
+function filterByDate(data,range){
+  const now=new Date();
+  if(range==='today') return data.filter(d=>d.date===now.toDateString());
+  if(range==='week'){
+    const wAgo=now.getTime()-7*24*60*60*1000;
+    return data.filter(d=>d.ts>=wAgo);
+  }
+  return data;
+}
+
+/* ─── RENDER ALL ─── */
+async function render(){const data=await getData();renderHome(data);renderHeatmap(data);renderAdmin(data);renderQRPage();buildZoneSel();}
+
+/* ─── INIT ─── */
+async function init(){
+  await render();
+  buildZoneSel();
+  // Handle ?zone=xxx from QR code scan
+  const params=new URLSearchParams(window.location.search);
+  const zoneParam=params.get('zone');
+  if(zoneParam&&ZONES.find(z=>z.id===zoneParam)){
+    selZone=zoneParam;
+    buildZoneSel();
+    go('submit',document.querySelectorAll('.tab')[1]);
+  }
+  // Show setup warning if JSONBin not configured
+  if(!BIN_ID||!API_KEY){
+    const w=document.createElement('div');
+    w.style.cssText='position:fixed;bottom:20px;right:20px;background:#1a2235;border:1px solid rgba(251,191,36,.4);border-radius:14px;padding:16px 20px;max-width:340px;font-size:12px;color:#94a3b8;z-index:999;line-height:1.7;';
+    w.innerHTML=`<div style="color:#fbbf24;font-weight:800;font-size:13px;margin-bottom:6px;">⚠️ Cloud sync not configured</div>
+Data is saved on this device only. To share across all phones:<br/>
+1. Go to <strong style="color:#f0f4ff">jsonbin.io</strong> → Sign up → New Bin → paste <code>[]</code><br/>
+2. Copy Bin ID + Master Key<br/>
+3. Paste into <code style="color:#22d3ee">BIN_ID</code> and <code style="color:#22d3ee">API_KEY</code> in the file<br/>
+4. Re-upload to GitHub
+<div style="margin-top:10px"><button onclick="this.parentElement.parentElement.remove()" style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#f0f4ff;padding:5px 14px;border-radius:7px;cursor:pointer;font-size:11px;font-weight:700;">Got it ✕</button></div>`;
+    document.body.appendChild(w);
+  }
+  // Auto-refresh every 30 seconds so all screens stay in sync
+  setInterval(()=>render(), 30000);
+}
+function renderHome(data){
+  const tot=data.length,h=data.filter(d=>d.mood==='happy'||d.mood==='good').length;
+  const st=data.filter(d=>d.mood==='stressed').length;
+  const hp=tot?Math.round(h/tot*100):0;
+  document.getElementById('home-kpis').innerHTML=`
+    <div class="kpi-card kb"><div class="kpi-val" style="color:var(--blue)">${tot}</div><div class="kpi-lbl">Total Responses</div></div>
+    <div class="kpi-card kg"><div class="kpi-val" style="color:var(--green)">${hp}%</div><div class="kpi-lbl">Happy Rate</div></div>
+    <div class="kpi-card kp"><div class="kpi-val" style="color:var(--purple)">${ZONES.length}</div><div class="kpi-lbl">Active Zones</div></div>
+    <div class="kpi-card kr"><div class="kpi-val" style="color:var(--red)">${st}</div><div class="kpi-lbl">Stress Reports</div></div>`;
+  document.getElementById('zones-home').innerHTML=ZONES.map(z=>{
+    const s=stats(z.id,data);
+    const m=s.top?MOODS[s.top]:null;
+    return`<div class="zone-card">
+      <div class="zone-top-bar" style="background:${z.col}"></div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+        <span class="zone-icon">${z.icon}</span>
+        <button onclick="showQR('${z.id}',event)" style="background:var(--s3);border:1px solid var(--border);color:var(--muted);padding:5px 10px;border-radius:8px;cursor:pointer;font-size:11px;font-weight:700;font-family:var(--B)">📱 QR</button>
+      </div>
+      <div class="zone-nm">${z.name}</div>
+      <div class="zone-ct">${s.n} responses</div>
+      <div class="zone-progress"><div class="zone-prog-fill" style="width:${s.pct}%;background:${z.col}"></div></div>
+      <div class="zone-footer">
+        ${m?`<span class="chip ${CHIP[s.top]||'cx'}">${m.e} ${m.l}</span>`:`<span class="chip cx">No data yet</span>`}
+        <span style="font-size:11px;color:var(--muted);font-weight:700">${s.pct}% happy</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ─── HEATMAP ─── */
+function renderHeatmap(data){
+  ZONES.forEach(z=>{
+    const s=stats(z.id,data);
+    const m=s.top?MOODS[s.top]:null;
+    const mEl=document.getElementById(`sv-${z.id}-mood`);
+    const cEl=document.getElementById(`sv-${z.id}-count`);
+    const bEl=document.getElementById(`sv-${z.id}-bar`);
+    if(mEl)mEl.textContent=m?`${m.e} ${m.l}`:'No data yet';
+    if(cEl)cEl.textContent=s.n?`${s.n} responses`:'0 responses';
+    if(bEl&&z.svgBarW>0)bEl.setAttribute('width',Math.round(z.svgBarW*s.pct/100));
+  });
+  const tot=data.length,h=data.filter(d=>d.mood==='happy'||d.mood==='good').length;
+  const neu=data.filter(d=>d.mood==='neutral').length,st=data.filter(d=>d.mood==='stressed'||d.mood==='sad').length;
+  document.getElementById('zone-bars').innerHTML=ZONES.map(z=>{
+    const s=stats(z.id,data);
+    return`<div class="zone-stat">
+      <div class="zs-dot" style="background:${z.col}"></div>
+      <div class="zs-info"><div class="zs-name">${z.icon} ${z.name}</div><div class="zs-n">${s.n} responses</div></div>
+      <div class="zs-track"><div class="zs-fill" style="width:${s.pct}%;background:${z.col}"></div></div>
+      <div class="zs-pct" style="color:${z.col}">${s.pct}%</div>
+    </div>`;
+  }).join('');
+  document.getElementById('hmap-sum').innerHTML=`
+    <div class="sum-row"><span>Total Responses</span><strong>${tot}</strong></div>
+    <div class="sum-row"><span style="color:var(--green)">😊 Happy/Good</span><strong style="color:var(--green)">${h} (${tot?Math.round(h/tot*100):0}%)</strong></div>
+    <div class="sum-row"><span style="color:var(--blue)">😐 Neutral</span><strong style="color:var(--blue)">${neu} (${tot?Math.round(neu/tot*100):0}%)</strong></div>
+    <div class="sum-row"><span style="color:var(--red)">😠 Stressed/Sad</span><strong style="color:var(--red)">${st} (${tot?Math.round(st/tot*100):0}%)</strong></div>`;
+}
+
+/* ─── ADMIN ─── */
+function renderAdmin(data){
+  const tot=data.length;
+  const h=data.filter(d=>d.mood==='happy'||d.mood==='good').length;
+  const st=data.filter(d=>d.mood==='stressed').length;
+  const hp=tot?Math.round(h/tot*100):0;
+  const alertZones=ZONES.filter(z=>{const s=stats(z.id,data);return s.n>=3&&s.pct<40;});
+  let alertHTML=alertZones.length
+    ?alertZones.map(z=>`<div class="alert-box">⚠️ <span><strong>Alert:</strong> ${z.icon} ${z.name} has high stress — needs attention!</span></div>`).join('')
+    :`<div class="ok-box">✅ All campus zones are looking good!</div>`;
+  document.getElementById('alert-zone').innerHTML=alertHTML;
+  document.getElementById('admin-kpis').innerHTML=`
+    <div class="ak"><div class="ak-l">Total Responses</div><div class="ak-v" style="color:var(--blue)">${tot}</div><div class="ak-s">All submissions</div></div>
+    <div class="ak"><div class="ak-l">Happy Rate</div><div class="ak-v" style="color:var(--green)">${hp}%</div><div class="ak-s">Happy + Good</div></div>
+    <div class="ak"><div class="ak-l">Stress Reports</div><div class="ak-v" style="color:var(--red)">${st}</div><div class="ak-s">Stressed only</div></div>
+    <div class="ak"><div class="ak-l">Active Zones</div><div class="ak-v" style="color:var(--purple)">${ZONES.length}</div><div class="ak-s">All live</div></div>`;
+  renderCharts(data);
+  renderTable();
+}
+
+/* ─── CHARTS ─── */
+function renderCharts(data){
+  const moodCounts={happy:0,good:0,neutral:0,sad:0,stressed:0};
+  data.forEach(d=>{if(moodCounts[d.mood]!==undefined)moodCounts[d.mood]++;});
+
+  // Pie chart
+  if(pieChart)pieChart.destroy();
+  const pieCtx=document.getElementById('mood-pie').getContext('2d');
+  pieChart=new Chart(pieCtx,{
+    type:'doughnut',
+    data:{
+      labels:['Happy','Good','Neutral','Sad','Stressed'],
+      datasets:[{data:Object.values(moodCounts),backgroundColor:['#10b981','#22d3ee','#4f8ef7','#fbbf24','#f87171'],borderWidth:0,hoverOffset:6}]
+    },
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{position:'bottom',labels:{color:'#566275',font:{family:'Manrope',size:11},padding:12}}}}
+  });
+
+  // Bar chart — zone happiness
+  if(barChart)barChart.destroy();
+  const barCtx=document.getElementById('zone-bar-chart').getContext('2d');
+  barChart=new Chart(barCtx,{
+    type:'bar',
+    data:{
+      labels:ZONES.map(z=>z.name),
+      datasets:[{label:'Happy %',data:ZONES.map(z=>stats(z.id,data).pct),backgroundColor:ZONES.map(z=>z.col+'99'),borderColor:ZONES.map(z=>z.col),borderWidth:2,borderRadius:6}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:true,
+      scales:{y:{min:0,max:100,ticks:{color:'#566275',callback:v=>v+'%'},grid:{color:'#1a2235'}},x:{ticks:{color:'#566275'},grid:{display:false}}},
+      plugins:{legend:{display:false}}
+    }
+  });
+}
+
+/* ─── TABLE ─── */
+function renderTable(){
+  const zf=document.getElementById('zone-flt')?.value||'all';
+  const mf=document.getElementById('mood-flt')?.value||'all';
+  const df=document.getElementById('date-flt')?.value||'all';
+  let data=filterByDate(_cache||[],df);
+  if(zf!=='all')data=data.filter(d=>d.zone===zf);
+  if(mf!=='all')data=data.filter(d=>d.mood===mf);
+  data=[...data].reverse();
+  if(!data.length){
+    document.getElementById('tbl-body').innerHTML=`<div class="empty"><div class="empty-ico">📭</div>${(_cache||[]).length?'No results for selected filters.':'No submissions yet. Place QR codes around campus!'}</div>`;
+    return;
+  }
+  document.getElementById('tbl-body').innerHTML=`<table>
+    <thead><tr><th>Time</th><th>Zone</th><th>Mood</th><th>Feedback</th></tr></thead>
+    <tbody>${data.map(d=>{
+      const z=ZONES.find(z=>z.id===d.zone)||{icon:'?',name:d.zone};
+      const m=MOODS[d.mood]||{e:'?',l:d.mood};
+      return`<tr>
+        <td style="color:var(--muted);font-size:12px;font-weight:600">${d.time||'—'}</td>
+        <td>${z.icon} ${z.name}</td>
+        <td><span class="chip ${CHIP[d.mood]||'cx'}">${m.e} ${m.l}</span></td>
+        <td style="color:var(--muted)">${d.fb||'—'}</td>
+      </tr>`;
+    }).join('')}</tbody></table>`;
+}
+
+/* ─── EXPORT CSV ─── */
+async function exportCSV(){
+  const data=await getData();
+  if(!data.length){alert('No data yet!');return;}
+  const rows=[['Time','Date','Zone','Mood','Feedback'],...data.map(r=>[r.time||'',r.date||'',r.zone,r.mood,r.fb||''])];
+  const csv=rows.map(r=>r.map(c=>`"${c}"`).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download='campus_mood_export.csv';a.click();
+}
+
+/* ─── SAMPLE DATA ─── */
+async function addSampleData(){
+  const d=await getData();
+  const moods=['happy','happy','good','neutral','stressed','sad','happy','good'];
+  const fbs=['WiFi is slow','Food is great!','Need more AC','Projector broken','Too crowded','Very helpful staff','Love the canteen','Lab computers are fast','','',''];
+  ZONES.forEach(z=>{
+    for(let i=0;i<Math.floor(Math.random()*8+3);i++){
+      const m=moods[Math.floor(Math.random()*moods.length)];
+      const now=new Date();
+      d.push({id:Date.now()+Math.random(),zone:z.id,mood:m,
+        fb:Math.random()>.6?fbs[Math.floor(Math.random()*fbs.length)]:'',
+        time:now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),
+        date:now.toDateString(),ts:now.getTime()-Math.random()*3600000});
+    }
+  });
+  await saveData(d);render();
+}
+
+/* ─── CLEAR ─── */
+async function clearAll(){
+  if(confirm('Delete ALL submissions?')){
+    await saveData([]);
+    render();
+  }
+}
+
+init();
+</script>
+</body>
+</html>
